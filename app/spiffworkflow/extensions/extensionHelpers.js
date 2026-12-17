@@ -98,6 +98,31 @@ export function setExtensionValue(
   });
 }
 
+/**
+ * Remove a SpiffWorkflow extension element, such as spiffworkflow:resultVariable,
+ * from the extension elements of the given business object.
+ */
+export function removeExtensionValue(
+  element,
+  name,
+  commandStack,
+  businessObject
+) {
+  const businessObjectToUse = businessObject || element.businessObject;
+  const extension = getExtension(businessObjectToUse, name);
+  if (!extension) {
+    return;
+  }
+  const extensions = businessObjectToUse.extensionElements;
+  commandStack.execute('element.updateModdleProperties', {
+    element,
+    moddleElement: extensions,
+    properties: {
+      values: extensions.get('values').filter((value) => value !== extension),
+    },
+  });
+}
+
 function getExtension(businessObject, name) {
   if (!businessObject || !businessObject.extensionElements) {
     return null;

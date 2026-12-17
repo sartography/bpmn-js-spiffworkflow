@@ -1,7 +1,11 @@
 import React from 'react';
 import { useService } from 'bpmn-js-properties-panel';
 import { TextFieldEntry } from '@bpmn-io/properties-panel';
-import { getExtensionValue, setExtensionValue } from '../extensionHelpers';
+import {
+  getExtensionValue,
+  removeExtensionValue,
+  setExtensionValue,
+} from '../extensionHelpers';
 
 /**
  * A generic properties' editor for text input.
@@ -16,10 +20,22 @@ import { getExtensionValue, setExtensionValue } from '../extensionHelpers';
            </spiffworkflow:properties>
        </bpmn:extensionElements>
  *
+ * Pass removeWhenEmpty to drop the element when the field is cleared, and
+ * validate to reject a value before it is written.
+ *
  * @returns {string|null|*}
  */
 export function SpiffExtensionTextInput(props) {
-  const { element, commandStack, moddle, name, label, description } = props;
+  const {
+    element,
+    commandStack,
+    moddle,
+    name,
+    label,
+    description,
+    removeWhenEmpty,
+    validate,
+  } = props;
   const debounce = useService('debounceInput');
   const { businessObject } = element;
 
@@ -28,7 +44,14 @@ export function SpiffExtensionTextInput(props) {
     return value;
   };
 
-  const setValue = (value) => {
+  const setValue = (value, error) => {
+    if (error) {
+      return;
+    }
+    if (removeWhenEmpty && !value?.trim()) {
+      removeExtensionValue(element, name, commandStack, businessObject);
+      return;
+    }
     setExtensionValue(
       element,
       name,
@@ -48,6 +71,7 @@ export function SpiffExtensionTextInput(props) {
       getValue={getValue}
       setValue={setValue}
       debounce={debounce}
+      validate={validate}
     />
   );
 }

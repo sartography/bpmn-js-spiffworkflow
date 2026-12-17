@@ -329,8 +329,35 @@ function createBusinessRuleGroup(element, translate, moddle, commandStack) {
         event: 'spiff.dmn.edit',
         description: translate('Modify the Decision Table'),
       },
+      {
+        element,
+        moddle,
+        commandStack,
+        component: SpiffExtensionTextInput,
+        name: 'spiffworkflow:ResultVariable',
+        label: translate('Result Variable'),
+        description: translate(
+          'The variable a FEEL or B-FEEL decision stores its result in. Leave empty to use the decision ID. Python decisions set each output by its name.'
+        ),
+        removeWhenEmpty: true,
+        validate: (value) => validateResultVariable(value, translate),
+      },
     ],
   };
+}
+
+// The same rule the backend applies to the data key of a FEEL decision result.
+const RESULT_VARIABLE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const FEEL_CONSTANTS = ['true', 'false', 'null'];
+
+function validateResultVariable(value, translate) {
+  const name = value?.trim();
+  if (!name || (RESULT_VARIABLE.test(name) && !FEEL_CONSTANTS.includes(name))) {
+    return null;
+  }
+  return translate(
+    'Start with a letter and use only letters, digits and underscores, up to 64 characters. true, false and null are not allowed.'
+  );
 }
 
 /**
