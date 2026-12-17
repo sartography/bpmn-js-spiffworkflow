@@ -1,6 +1,7 @@
 const SPIFF_PARENT_PROP = 'spiffworkflow:Properties';
 const SPIFF_PROP = 'spiffworkflow:Property';
 const PREFIX = 'spiffworkflow:';
+const UPDATE_MODDLE_PROPERTIES = 'element.updateModdleProperties';
 
 /**
  *
@@ -61,39 +62,106 @@ export function setExtensionValue(
     businessObjectToUse = element.businessObject;
   }
 
+  if (!useProperties) {
+    setExtensionElementValue(
+      element,
+      name,
+      value,
+      moddle,
+      commandStack,
+      businessObjectToUse
+    );
+    return;
+  }
+
   // Assure we have extensions
   let extensions = businessObjectToUse.extensionElements;
   if (!extensions) {
     extensions = moddle.create('bpmn:ExtensionElements');
   }
 
-  if (useProperties) {
-    let properties = getExtension(businessObjectToUse, SPIFF_PARENT_PROP);
-    let property = getExtensionProperty(businessObjectToUse, name);
-    if (!properties) {
-      properties = moddle.create(SPIFF_PARENT_PROP);
-      extensions.get('values').push(properties);
-    }
-    if (!property) {
-      property = moddle.create(SPIFF_PROP);
-      properties.get('properties').push(property);
-    }
-    property.value = value;
-    property.name = name;
-  } else {
-    let extension = getExtension(businessObjectToUse, name);
-    if (!extension) {
-      extension = moddle.create(name);
-      extensions.get('values').push(extension);
-    }
-    extension.value = value;
+  let properties = getExtension(businessObjectToUse, SPIFF_PARENT_PROP);
+  let property = getExtensionProperty(businessObjectToUse, name);
+  if (!properties) {
+    properties = moddle.create(SPIFF_PARENT_PROP);
+    extensions.get('values').push(properties);
   }
+  if (!property) {
+    property = moddle.create(SPIFF_PROP);
+    properties.get('properties').push(property);
+  }
+  property.value = value;
+  property.name = name;
 
-  commandStack.execute('element.updateModdleProperties', {
+  commandStack.execute(UPDATE_MODDLE_PROPERTIES, {
     element,
     moddleElement: businessObjectToUse,
     properties: {
       extensionElements: extensions,
+    },
+  });
+}
+
+// Make every change through a command, so undo restores the previous value or
+// removes an element it added.
+function setExtensionElementValue(
+  element,
+  name,
+  value,
+  moddle,
+  commandStack,
+  businessObject
+) {
+  const extension = getExtension(businessObject, name);
+  if (extension) {
+    commandStack.execute(UPDATE_MODDLE_PROPERTIES, {
+      element,
+      moddleElement: extension,
+      properties: { value },
+    });
+    return;
+  }
+  const created = moddle.create(name);
+  created.value = value;
+  const extensions = businessObject.extensionElements;
+  if (extensions) {
+    commandStack.execute(UPDATE_MODDLE_PROPERTIES, {
+      element,
+      moddleElement: extensions,
+      properties: { values: [...extensions.get('values'), created] },
+    });
+    return;
+  }
+  const newExtensions = moddle.create('bpmn:ExtensionElements');
+  newExtensions.get('values').push(created);
+  commandStack.execute(UPDATE_MODDLE_PROPERTIES, {
+    element,
+    moddleElement: businessObject,
+    properties: { extensionElements: newExtensions },
+  });
+}
+
+/**
+ * Remove a SpiffWorkflow extension element, such as spiffworkflow:resultVariable,
+ * from the extension elements of the given business object.
+ */
+export function removeExtensionValue(
+  element,
+  name,
+  commandStack,
+  businessObject
+) {
+  const businessObjectToUse = businessObject || element.businessObject;
+  const extension = getExtension(businessObjectToUse, name);
+  if (!extension) {
+    return;
+  }
+  const extensions = businessObjectToUse.extensionElements;
+  commandStack.execute(UPDATE_MODDLE_PROPERTIES, {
+    element,
+    moddleElement: extensions,
+    properties: {
+      values: extensions.get('values').filter((value) => value !== extension),
     },
   });
 }

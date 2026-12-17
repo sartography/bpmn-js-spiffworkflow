@@ -83,6 +83,17 @@
       ]
     },
     {
+      "name": "ResultVariable",
+      "superClass": ["Element"],
+      "properties": [
+        {
+          "name": "value",
+          "isBody": true,
+          "type": "String"
+        }
+      ]
+    },
+    {
       "name": "InstructionsForEndUser",
       "superClass": ["Element"],
       "properties": [

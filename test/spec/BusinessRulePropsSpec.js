@@ -11,6 +11,7 @@ import {
   changeInput,
   expectSelected,
   findEntry,
+  findInput,
   findSelect,
   getPropertiesPanel,
 } from './helpers';
@@ -90,5 +91,81 @@ describe('Business Rule Properties Panel', function () {
     const element = businessObject.extensionElements.values[0];
     expect(element.value).to.equal('test_decision');
     modeler.get('eventBus').off('spiff.dmn_files.requested', return_files);
+  });
+
+  const resultVariable = () =>
+    findEntry('extension_spiffworkflow:ResultVariable', getPropertiesPanel());
+  const saved = async () => (await getBpmnJS().saveXML()).xml;
+
+  it('should set and clear the result variable of a FEEL decision', async function () {
+    await expectSelected('business_rule_task');
+    const entry = resultVariable();
+    expect(entry, 'No Entry').to.exist;
+    const input = findInput('text', entry);
+    expect(input.value).to.equal('');
+
+    changeInput(input, 'group_result');
+    expect(await saved()).to.contain(
+      '<spiffworkflow:resultVariable>group_result</spiffworkflow:resultVariable>'
+    );
+
+    // An empty element would be rejected, so clearing the field removes it.
+    changeInput(findInput('text', resultVariable()), '');
+    expect(await saved()).not.to.contain('resultVariable');
+    expect(await saved()).to.contain(
+      '<spiffworkflow:calledDecisionId>test_decision</spiffworkflow:calledDecisionId>'
+    );
+
+    getBpmnJS().get('commandStack').undo();
+    expect(await saved()).to.contain(
+      '<spiffworkflow:resultVariable>group_result</spiffworkflow:resultVariable>'
+    );
+  });
+
+  it('should not write a result variable the backend would reject', async function () {
+    await expectSelected('business_rule_task');
+    for (const value of ['1st', 'with space', 'null', ' padded ']) {
+      changeInput(findInput('text', resultVariable()), value);
+      expect(await saved(), value).not.to.contain('resultVariable');
+      expect(
+        resultVariable().querySelector('.bio-properties-panel-error'),
+        value
+      ).to.exist;
+    }
+  });
+
+  it('should undo setting and renaming the result variable', async function () {
+    await expectSelected('business_rule_task');
+    const commandStack = getBpmnJS().get('commandStack');
+    const decision =
+      '<spiffworkflow:calledDecisionId>test_decision</spiffworkflow:calledDecisionId>';
+
+    changeInput(findInput('text', resultVariable()), 'group_result');
+    changeInput(findInput('text', resultVariable()), 'other_result');
+    expect(await saved()).to.contain(
+      '<spiffworkflow:resultVariable>other_result</spiffworkflow:resultVariable>'
+    );
+
+    commandStack.undo();
+    expect(await saved()).to.contain(
+      '<spiffworkflow:resultVariable>group_result</spiffworkflow:resultVariable>'
+    );
+    commandStack.undo();
+    expect(await saved()).not.to.contain('resultVariable');
+    expect(await saved()).to.contain(decision);
+
+    commandStack.redo();
+    expect(await saved()).to.contain(
+      '<spiffworkflow:resultVariable>group_result</spiffworkflow:resultVariable>'
+    );
+  });
+
+  it('should clear the result variable on whitespace-only input', async function () {
+    await expectSelected('business_rule_task');
+    changeInput(findInput('text', resultVariable()), 'group_result');
+    changeInput(findInput('text', resultVariable()), '   ');
+    expect(await saved()).not.to.contain('resultVariable');
+    expect(resultVariable().querySelector('.bio-properties-panel-error')).not.to
+      .exist;
   });
 });
