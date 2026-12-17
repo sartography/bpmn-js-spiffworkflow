@@ -351,8 +351,12 @@ const RESULT_VARIABLE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const FEEL_CONSTANTS = ['true', 'false', 'null'];
 
 function validateResultVariable(value, translate) {
-  const name = value?.trim();
-  if (!name || (RESULT_VARIABLE.test(name) && !FEEL_CONSTANTS.includes(name))) {
+  // Blank input clears the field. Otherwise check the value as it is stored,
+  // so surrounding spaces are rejected rather than saved.
+  if (
+    !value?.trim() ||
+    (RESULT_VARIABLE.test(value) && !FEEL_CONSTANTS.includes(value))
+  ) {
     return null;
   }
   return translate(
